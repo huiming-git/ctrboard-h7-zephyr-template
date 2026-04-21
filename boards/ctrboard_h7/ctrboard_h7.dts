@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2024
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * CtrBoard-H7 IMU/Altitude control board
+ * MCU: STM32H723VGT6 (LQFP100)
+ * HSE: 24 MHz
+ * SYSCLK: 550 MHz
+ */
+
+/dts-v1/;
+#include <st/h7/stm32h723Xg.dtsi>
+#include <st/h7/stm32h723vgtx-pinctrl.dtsi>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+
+/ {
+	model = "CtrBoard H7 IMU Altitude";
+	compatible = "custom,ctrboard-h7";
+
+	chosen {
+		zephyr,console = &cdc_acm_uart0;
+		zephyr,shell-uart = &cdc_acm_uart0;
+		zephyr,dtcm = &dtcm;
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+	};
+
+	/* 5V power control */
+	power_5v: power-5v {
+		compatible = "gpio-leds";
+
+		pwr_5v: pwr_5v {
+			gpios = <&gpioc 15 GPIO_ACTIVE_HIGH>;
+			label = "5V Power Control";
+		};
+	};
+
+	/* IMU chip select pins */
+	imu_cs: imu-cs {
+		compatible = "gpio-leds";
+
+		acc_cs: acc_cs {
+			gpios = <&gpioc 0 GPIO_ACTIVE_LOW>;
+			label = "BMI088 Accel CS";
+		};
+
+		gyro_cs: gyro_cs {
+			gpios = <&gpioc 3 GPIO_ACTIVE_LOW>;
+			label = "BMI088 Gyro CS";
+		};
+	};
+};
+
+/* Clock configuration: HSE 24MHz -> PLL -> 550MHz SYSCLK */
+&clk_hsi48 {
+	status = "okay";
+};
+
+&clk_hse {
+	clock-frequency = <DT_FREQ_M(24)>;
+	status = "okay";
+};
+
+&pll {
+	div-m = <3>;
+	mul-n = <68>;
+	div-p = <1>;
+	div-q = <4>;
+	div-r = <2>;
+	clocks = <&clk_hse>;
+	status = "okay";
+};
+
+&rcc {
+	clocks = <&pll>;
+	clock-frequency = <DT_FREQ_M(550)>;
+	d1cpre = <1>;
+	hpre = <2>;    /* HCLK: 275 MHz */
+	d1ppre = <2>;  /* APB1: 137.5 MHz */
+	d2ppre1 = <2>; /* APB2: 137.5 MHz */
+	d2ppre2 = <2>; /* APB3: 137.5 MHz */
+	d3ppre = <2>;  /* APB4: 137.5 MHz */
+};
+
+&pwr {
+	power-supply = "ldo";
+};
+
+/* SPI2: BMI088 IMU */
+&spi2 {
+	status = "okay";
+	pinctrl-0 = <&spi2_sck_pb13 &spi2_miso_pc2_c &spi2_mosi_pc1>;
+	pinctrl-names = "default";
+	cs-gpios = <&gpioc 0 GPIO_ACTIVE_LOW>,
+		   <&gpioc 3 GPIO_ACTIVE_LOW>;
+};
+
+/* USB OTG HS in FS mode */
+zephyr_udc0: &usbotg_hs {
+	pinctrl-0 = <&usb_otg_hs_dm_pa11 &usb_otg_hs_dp_pa12>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};

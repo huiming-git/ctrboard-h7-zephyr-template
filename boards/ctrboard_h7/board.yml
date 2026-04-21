@@ -1,0 +1,6 @@
+board:
+  name: ctrboard_h7
+  full_name: CtrBoard H7 IMU Altitude
+  vendor: custom
+  socs:
+    - name: stm32h723xx
